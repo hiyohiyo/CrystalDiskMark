@@ -735,6 +735,13 @@ namespace winrt::DiskMarkWinUI::implementation
         Windows::ApplicationModel::DataTransfer::DataPackage package;
         package.SetText(hstring(text));
         Windows::ApplicationModel::DataTransfer::Clipboard::SetContent(package);
+        try
+        {
+            Windows::ApplicationModel::DataTransfer::Clipboard::Flush();
+        }
+        catch (hresult_error const&)
+        {
+        }
     }
 
     void MainWindow::OnExit(IInspectable const&, RoutedEventArgs const&)
