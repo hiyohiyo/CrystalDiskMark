@@ -167,7 +167,10 @@ namespace cdm
 
         std::wstring const& root = m_config.rootPath;
         m_testFileDir = Format(L"%sCrystalDiskMark%08X", root.c_str(), timeGetTime());
-        CreateDirectoryW(m_testFileDir.c_str(), nullptr);
+        if (!CreateDirectoryW(m_testFileDir.c_str(), nullptr))
+        {
+            return fail(BenchError::CreateFileError);
+        }
         m_testFilePath = Format(L"%s\\CrystalDiskMark%08X.tmp", m_testFileDir.c_str(), timeGetTime());
 
         ULARGE_INTEGER freeToCaller{}, total{}, totalFree{};
