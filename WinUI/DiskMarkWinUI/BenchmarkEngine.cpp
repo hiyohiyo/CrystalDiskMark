@@ -193,8 +193,11 @@ namespace cdm
         LARGE_INTEGER fileSize{};
         fileSize.QuadPart = static_cast<LONGLONG>(m_config.testSizeMiB) * 1024 * 1024;
         LARGE_INTEGER start{};
-        SetFilePointerEx(file, fileSize, nullptr, FILE_BEGIN);
-        SetEndOfFile(file);
+        if (!SetFilePointerEx(file, fileSize, nullptr, FILE_BEGIN) || !SetEndOfFile(file))
+        {
+            CloseHandle(file);
+            return fail(BenchError::CreateFileError);
+        }
         SetFilePointerEx(file, start, nullptr, FILE_BEGIN);
 
         USHORT compression = COMPRESSION_FORMAT_NONE;
@@ -225,7 +228,12 @@ namespace cdm
                 break;
             }
             DWORD written = 0;
-            WriteFile(file, buffer, bufferSize, &written, nullptr);
+            if (!WriteFile(file, buffer, bufferSize, &written, nullptr) || written != bufferSize)
+            {
+                VirtualFree(buffer, 0, MEM_RELEASE);
+                CloseHandle(file);
+                return fail(BenchError::CreateFileError);
+            }
         }
         VirtualFree(buffer, 0, MEM_RELEASE);
         CloseHandle(file);
