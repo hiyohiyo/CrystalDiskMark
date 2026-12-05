@@ -509,7 +509,7 @@ namespace winrt::DiskMarkWinUI::implementation
         }
     }
 
-    void MainWindow::StartBenchmark(std::vector<int> slots)
+    void MainWindow::StartBenchmark(std::vector<int> slots, bool all)
     {
         if (m_engine->IsRunning())
         {
@@ -548,7 +548,7 @@ namespace winrt::DiskMarkWinUI::implementation
         config.intervalTime = m_settings.intervalTime;
         config.slots = std::move(slots);
 
-        if (config.slots.size() > 1)
+        if (all || config.slots.size() > 1)
         {
             ResetResults();
             UpdateScores();
@@ -803,7 +803,7 @@ namespace winrt::DiskMarkWinUI::implementation
 
     void MainWindow::OnAll(IInspectable const&, RoutedEventArgs const&)
     {
-        StartBenchmark(m_slots);
+        StartBenchmark(m_slots, true);
     }
 
     void MainWindow::OnTopComboChanged(IInspectable const&, SelectionChangedEventArgs const&)

@@ -46,7 +46,7 @@ namespace winrt::DiskMarkWinUI::implementation
         void BuildMeters();
         void UpdateScores();
         void SetBusy(bool busy);
-        void StartBenchmark(std::vector<int> slots);
+        void StartBenchmark(std::vector<int> slots, bool all = false);
         void StopBenchmark();
         void SaveSettings();
         std::wstring CurrentDriveInfo() const;
