@@ -73,6 +73,17 @@ namespace cdm
 
     void AppSettings::Save(std::wstring const& ini) const
     {
+        if (GetFileAttributesW(ini.c_str()) == INVALID_FILE_ATTRIBUTES)
+        {
+            // A UTF-16 BOM makes the profile APIs store Unicode values (e.g. TargetPath).
+            HANDLE file = CreateFileW(ini.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, nullptr);
+            if (file != INVALID_HANDLE_VALUE)
+            {
+                DWORD written = 0;
+                WriteFile(file, "\xFF\xFE", 2, &written, nullptr);
+                CloseHandle(file);
+            }
+        }
         WriteInt(ini, L"TestCount", testCountIndex);
         WriteInt(ini, L"TestSize", testSizeIndex);
         WriteInt(ini, L"TestUnit", testUnit);
