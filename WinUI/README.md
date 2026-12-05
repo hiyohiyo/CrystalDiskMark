@@ -2,7 +2,7 @@
 
 An alternative CrystalDiskMark UI built with WinUI 3 (Windows App SDK 2.7, C++/WinRT). The MFC application in the repository root is unchanged.
 
-* Unpackaged and self-contained (`WindowsPackageType=None`, `WindowsAppSDKSelfContained=true`): the Windows App SDK runtime is copied next to the exe, so no installer or runtime package is required.
+* Unpackaged and framework-dependent (`WindowsPackageType=None`, `WindowsAppSDKSelfContained=false`): the exe uses the shared Windows App Runtime 2.7 instead of carrying a copy of it (about 10 MB instead of about 120 MB on disk). If the runtime is missing, the app offers to open the download page at startup. Install it with the [Windows App Runtime installer](https://learn.microsoft.com/windows/apps/windows-app-sdk/downloads), or set `WindowsAppSDKSelfContained=true` to bundle it.
 * Requires Windows 10 version 1809 (build 17763) or later.
 * Relaunches itself elevated at startup, like the MFC build (`RunAsRestart`).
 * `BenchmarkEngine` is an MFC-free port of `DiskBench.cpp`. It uses the same DiskSpd command lines, shared-memory latency channel, test-file preparation and score calculation, so results match the MFC build.
