@@ -76,6 +76,7 @@ namespace
 namespace winrt::DiskMarkWinUI::implementation
 {
     constexpr wchar_t kSep = 0x5C;
+    constexpr wchar_t kSelectedFolder = 1;
 
     MainWindow::MainWindow()
     {
@@ -184,13 +185,13 @@ namespace winrt::DiskMarkWinUI::implementation
             DriveCombo().Items().Append(box_value(hstring(label)));
         }
 
-        m_driveLetters.push_back(0);
-        std::wstring folder = StripAccel(m_lang.Get(L"Menu", L"SELECT_FOLDER", L"Select Folder"));
         if (m_settings.driveLetter == cdm::kDriveFolder && !m_settings.targetPath.empty())
         {
-            folder = m_settings.targetPath;
+            m_driveLetters.push_back(kSelectedFolder);
+            DriveCombo().Items().Append(box_value(hstring(m_settings.targetPath)));
         }
-        DriveCombo().Items().Append(box_value(hstring(folder)));
+        m_driveLetters.push_back(0);
+        DriveCombo().Items().Append(box_value(hstring(StripAccel(m_lang.Get(L"Menu", L"SELECT_FOLDER", L"Select Folder")))));
 
         SelectDriveItem();
         m_initializing = initializing;
@@ -202,8 +203,8 @@ namespace winrt::DiskMarkWinUI::implementation
         for (size_t i = 0; i < m_driveLetters.size(); i++)
         {
             wchar_t letter = m_driveLetters[i];
-            if ((letter == 0 && m_settings.driveLetter == cdm::kDriveFolder && !m_settings.targetPath.empty()) ||
-                (letter != 0 && letter - L'A' == m_settings.driveLetter))
+            if ((letter == kSelectedFolder && m_settings.driveLetter == cdm::kDriveFolder) ||
+                (letter >= L'A' && letter - L'A' == m_settings.driveLetter))
             {
                 index = static_cast<int>(i);
                 break;
@@ -214,7 +215,7 @@ namespace winrt::DiskMarkWinUI::implementation
             index = 0;
             if (m_driveLetters.size() > 1)
             {
-                m_settings.driveLetter = m_driveLetters[0] - L'A';
+                m_settings.driveLetter = m_driveLetters[0] >= L'A' ? m_driveLetters[0] - L'A' : cdm::kDriveFolder;
             }
         }
         m_driveIndex = index;
@@ -857,7 +858,7 @@ namespace winrt::DiskMarkWinUI::implementation
             return;
         }
         m_driveIndex = index;
-        m_settings.driveLetter = letter - L'A';
+        m_settings.driveLetter = letter == kSelectedFolder ? cdm::kDriveFolder : letter - L'A';
         SaveSettings();
     }
 
