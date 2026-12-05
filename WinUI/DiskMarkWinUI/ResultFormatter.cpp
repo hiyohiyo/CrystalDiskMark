@@ -179,9 +179,9 @@ namespace cdm
             profileName = L"Demo";
             break;
         case PROFILE_PEAK:
-            read = line(BENCH_SEQ, r.readScore.data(), r.readLatency.data(), 4) + L"\r\n" + line(BENCH_RND, r.readScore.data(), r.readLatency.data(), 5) + L"\r\n";
-            write = line(BENCH_SEQ, r.writeScore.data(), r.writeLatency.data(), 4) + L"\r\n" + line(BENCH_RND, r.writeScore.data(), r.writeLatency.data(), 5) + L"\r\n";
-            mixed = line(BENCH_SEQ, r.mixScore.data(), r.mixLatency.data(), 4) + L"\r\n" + line(BENCH_RND, r.mixScore.data(), r.mixLatency.data(), 5) + L"\r\n";
+            read = line(s.benchType[4], r.readScore.data(), r.readLatency.data(), 4) + L"\r\n" + line(s.benchType[5], r.readScore.data(), r.readLatency.data(), 5) + L"\r\n";
+            write = line(s.benchType[4], r.writeScore.data(), r.writeLatency.data(), 4) + L"\r\n" + line(s.benchType[5], r.writeScore.data(), r.writeLatency.data(), 5) + L"\r\n";
+            mixed = line(s.benchType[4], r.mixScore.data(), r.mixLatency.data(), 4) + L"\r\n" + line(s.benchType[5], r.mixScore.data(), r.mixLatency.data(), 5) + L"\r\n";
             profileName = L"Peak";
             break;
         case PROFILE_REAL:
