@@ -257,6 +257,11 @@ namespace cdm
         {
             return 0;
         }
+        if (GetLastError() == ERROR_ALREADY_EXISTS)
+        {
+            CloseHandle(sharedMemory);
+            return 0;
+        }
         auto memory = static_cast<double*>(MapViewOfFile(sharedMemory, FILE_MAP_ALL_ACCESS, 0, 0, size));
         if (!memory)
         {
