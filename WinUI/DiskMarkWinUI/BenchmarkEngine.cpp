@@ -166,28 +166,32 @@ namespace cdm
         }
 
         std::wstring const& root = m_config.rootPath;
-        m_testFileDir = Format(L"%sCrystalDiskMark%08X", root.c_str(), timeGetTime());
-        if (!CreateDirectoryW(m_testFileDir.c_str(), nullptr))
+        ULARGE_INTEGER freeToCaller{};
+        if (!GetDiskFreeSpaceExW(root.c_str(), &freeToCaller, nullptr, nullptr))
         {
             return fail(BenchError::CreateFileError);
         }
-        m_testFilePath = Format(L"%s\\CrystalDiskMark%08X.tmp", m_testFileDir.c_str(), timeGetTime());
-
-        ULARGE_INTEGER freeToCaller{}, total{}, totalFree{};
-        GetDiskFreeSpaceExW(root.c_str(), &freeToCaller, &total, &totalFree);
-        if (m_config.testSizeMiB > totalFree.QuadPart / 1024 / 1024)
+        if (m_config.testSizeMiB > freeToCaller.QuadPart / 1024 / 1024)
         {
             return fail(BenchError::CapacityError);
         }
 
+        auto directory = Format(L"%sCrystalDiskMark%08X", root.c_str(), timeGetTime());
+        if (!CreateDirectoryW(directory.c_str(), nullptr))
+        {
+            return fail(BenchError::CreateFileError);
+        }
+        m_testFileDir = std::move(directory);
+        auto path = Format(L"%s\\CrystalDiskMark%08X.tmp", m_testFileDir.c_str(), timeGetTime());
         Status(L"Preparing... Create Test File");
 
-        HANDLE file = CreateFileW(m_testFilePath.c_str(), GENERIC_READ | GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS,
+        HANDLE file = CreateFileW(path.c_str(), GENERIC_READ | GENERIC_WRITE, 0, nullptr, CREATE_NEW,
             FILE_ATTRIBUTE_NORMAL | FILE_FLAG_NO_BUFFERING | FILE_FLAG_SEQUENTIAL_SCAN, nullptr);
         if (file == INVALID_HANDLE_VALUE)
         {
             return fail(BenchError::CreateFileError);
         }
+        m_testFilePath = std::move(path);
 
         // Set End Of File to prevent fragmentation of test file
         LARGE_INTEGER fileSize{};
@@ -246,13 +250,16 @@ namespace cdm
         if (!m_testFilePath.empty())
         {
             DeleteFileW(m_testFilePath.c_str());
-            RemoveDirectoryW(m_testFileDir.c_str());
             m_testFilePath.clear();
+        }
+        if (!m_testFileDir.empty())
+        {
+            RemoveDirectoryW(m_testFileDir.c_str());
             m_testFileDir.clear();
         }
     }
 
-    int BenchmarkEngine::ExecAndWait(std::wstring command, double& latency)
+    std::optional<int> BenchmarkEngine::ExecAndWait(std::wstring command, double& latency)
     {
         DWORD code = 0;
         STARTUPINFOW si{};
@@ -266,18 +273,18 @@ namespace cdm
         HANDLE sharedMemory = CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0, size, name.c_str());
         if (!sharedMemory)
         {
-            return 0;
+            return std::nullopt;
         }
         if (GetLastError() == ERROR_ALREADY_EXISTS)
         {
             CloseHandle(sharedMemory);
-            return 0;
+            return std::nullopt;
         }
         auto memory = static_cast<double*>(MapViewOfFile(sharedMemory, FILE_MAP_ALL_ACCESS, 0, 0, size));
         if (!memory)
         {
             CloseHandle(sharedMemory);
-            return 0;
+            return std::nullopt;
         }
 
         PROCESS_INFORMATION pi{};
@@ -287,13 +294,13 @@ namespace cdm
             {
                 UnmapViewOfFile(memory);
                 CloseHandle(sharedMemory);
-                return 0;
+                return std::nullopt;
             }
             m_process = pi.hProcess;
         }
 
-        WaitForSingleObject(pi.hProcess, INFINITE);
-        GetExitCodeProcess(pi.hProcess, &code);
+        bool completed = WaitForSingleObject(pi.hProcess, INFINITE) == WAIT_OBJECT_0 &&
+            GetExitCodeProcess(pi.hProcess, &code);
 
         {
             std::lock_guard lock(m_processMutex);
@@ -306,6 +313,10 @@ namespace cdm
 
         UnmapViewOfFile(memory);
         CloseHandle(sharedMemory);
+        if (!completed || static_cast<int>(code) <= 0)
+        {
+            return std::nullopt;
+        }
         return static_cast<int>(code);
     }
 
@@ -376,7 +387,21 @@ namespace cdm
                 c.measureTime, GetCurrentProcessId(), m_testFilePath.c_str());
 
             double latency = 0.0;
-            double score = ExecAndWait(command, latency) / 10 / 1000.0;
+            auto code = ExecAndWait(command, latency);
+            if (!m_running)
+            {
+                return;
+            }
+            if (!code)
+            {
+                m_running = false;
+                if (m_callbacks.error)
+                {
+                    m_callbacks.error(BenchError::DiskSpdFailed);
+                }
+                return;
+            }
+            double score = *code / 10 / 1000.0;
 
             bool changed = false;
             if (j > 0 && score > *maxScore)
@@ -394,10 +419,6 @@ namespace cdm
                 m_callbacks.score(m_results);
             }
 
-            if (!m_running)
-            {
-                return;
-            }
         }
         if (m_callbacks.score)
         {

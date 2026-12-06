@@ -212,10 +212,11 @@ namespace winrt::DiskMarkWinUI::implementation
         }
         if (index < 0)
         {
-            index = 0;
-            if (m_driveLetters.size() > 1)
+            m_settings.driveLetter = cdm::kDriveFolder;
+            if (m_driveLetters.front() >= L'A')
             {
-                m_settings.driveLetter = m_driveLetters[0] >= L'A' ? m_driveLetters[0] - L'A' : cdm::kDriveFolder;
+                index = 0;
+                m_settings.driveLetter = m_driveLetters.front() - L'A';
             }
         }
         m_driveIndex = index;
@@ -484,6 +485,10 @@ namespace winrt::DiskMarkWinUI::implementation
     {
         if (m_settings.driveLetter == cdm::kDriveFolder)
         {
+            if (m_driveIndex < 0)
+            {
+                return {};
+            }
             std::wstring path = m_settings.targetPath;
             if (!path.empty() && path.back() != kSep)
             {
@@ -611,6 +616,10 @@ namespace winrt::DiskMarkWinUI::implementation
                         key = L"DISK_SPD_NOT_FOUND";
                         fallback = L"DiskSpd is not found. Please re-install CrystalDiskMark.";
                         break;
+                    case cdm::BenchError::DiskSpdFailed:
+                        key = nullptr;
+                        fallback = L"DiskSpd could not complete the benchmark.";
+                        break;
                     case cdm::BenchError::CapacityError:
                         key = L"DISK_CAPACITY_ERROR";
                         fallback = L"Disk capacity is insufficient.";
@@ -622,7 +631,7 @@ namespace winrt::DiskMarkWinUI::implementation
                     default:
                         break;
                     }
-                    self->ShowMessage(self->m_lang.Get(L"Message", key, fallback));
+                    self->ShowMessage(key ? self->m_lang.Get(L"Message", key, fallback) : fallback);
                 }
             });
         };
@@ -867,7 +876,8 @@ namespace winrt::DiskMarkWinUI::implementation
             // Defer so the shell dialog is not shown from inside the selection change.
             m_dispatcher.TryEnqueue([weak = get_weak()]
             {
-                if (auto self = weak.get())
+                if (auto self = weak.get(); self && !self->m_busy &&
+                    self->DriveCombo().SelectedIndex() == static_cast<int>(self->m_driveLetters.size()) - 1)
                 {
                     self->PickFolder();
                 }

@@ -11,6 +11,7 @@
 #include <thread>
 #include <atomic>
 #include <mutex>
+#include <optional>
 #include <vector>
 
 namespace cdm
@@ -26,6 +27,7 @@ namespace cdm
     enum class BenchError
     {
         DiskSpdNotFound,
+        DiskSpdFailed,
         CapacityError,
         CreateFileError,
         AllocError,
@@ -91,7 +93,7 @@ namespace cdm
         void RunTest(Kind kind, int slot);
         void Interval();
         void RunGroup(Kind kind);
-        int ExecAndWait(std::wstring command, double& latency);
+        std::optional<int> ExecAndWait(std::wstring command, double& latency);
         void Status(std::wstring const& text);
 
         BenchConfig m_config;
