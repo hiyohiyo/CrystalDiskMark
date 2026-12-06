@@ -79,7 +79,6 @@ namespace cdm
 
         bool Start(BenchConfig config, BenchResults const& initial, BenchCallbacks callbacks);
         void Stop();
-        bool IsRunning() const { return m_running; }
 
         static std::wstring DefaultDiskSpdPath();
 

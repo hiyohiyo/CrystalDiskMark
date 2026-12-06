@@ -79,6 +79,7 @@ namespace winrt::DiskMarkWinUI::implementation
         int m_driveIndex = 0;
         bool m_initializing = true;
         bool m_admin = false;
+        bool m_busy = false;
     };
 }
 

@@ -440,25 +440,31 @@ namespace winrt::DiskMarkWinUI::implementation
             m_mixHeader.Text(hstring(L"Mix (" + unitName + L")"));
         }
 
-        auto set = [&](Meter& meter, double score, double latency, int slot)
+        auto set = [&](Meter& meter, double score, double latency, int slot, TextBlock const& header, wchar_t const* label)
         {
+            std::wstring latencyUnit;
             meter.scale.ScaleX(cdm::MeterRatio(score, latency, unit));
-            meter.value.Text(hstring(cdm::MeterText(score, latency, m_settings.benchSize[slot] * 1024, unit, demo)));
+            meter.value.Text(hstring(cdm::MeterText(score, latency, m_settings.benchSize[slot] * 1024, unit, demo, &latencyUnit)));
+            if (demo && unit == cdm::SCORE_US)
+            {
+                header.Text(hstring(std::wstring(label) + L" (" + latencyUnit + L")"));
+            }
         };
         for (size_t r = 0; r < m_slots.size(); r++)
         {
             int const slot = m_slots[r];
-            set(m_readMeters[r], m_results.readScore[slot], m_results.readLatency[slot], slot);
-            set(m_writeMeters[r], m_results.writeScore[slot], m_results.writeLatency[slot], slot);
+            set(m_readMeters[r], m_results.readScore[slot], m_results.readLatency[slot], slot, m_readHeader, L"Read");
+            set(m_writeMeters[r], m_results.writeScore[slot], m_results.writeLatency[slot], slot, m_writeHeader, L"Write");
             if (r < m_mixMeters.size())
             {
-                set(m_mixMeters[r], m_results.mixScore[slot], m_results.mixLatency[slot], slot);
+                set(m_mixMeters[r], m_results.mixScore[slot], m_results.mixLatency[slot], slot, m_mixHeader, L"Mix");
             }
         }
     }
 
     void MainWindow::SetBusy(bool busy)
     {
+        m_busy = busy;
         AllButton().Content(box_value(busy ? L"Stop" : L"All"));
         CountCombo().IsEnabled(!busy);
         SizeCombo().IsEnabled(!busy);
@@ -512,7 +518,8 @@ namespace winrt::DiskMarkWinUI::implementation
 
     void MainWindow::StartBenchmark(std::vector<int> slots, bool all)
     {
-        if (m_engine->IsRunning())
+        // Stop requests cancellation. The UI stays busy until the worker finishes cleanup.
+        if (m_busy)
         {
             StopBenchmark();
             return;
@@ -552,8 +559,18 @@ namespace winrt::DiskMarkWinUI::implementation
         if (all || config.slots.size() > 1)
         {
             ResetResults();
-            UpdateScores();
         }
+        else if (!config.slots.empty())
+        {
+            int const slot = config.slots.front();
+            m_results.readScore[slot] = 0.0;
+            m_results.readLatency[slot] = 0.0;
+            m_results.writeScore[slot] = 0.0;
+            m_results.writeLatency[slot] = 0.0;
+            m_results.mixScore[slot] = 0.0;
+            m_results.mixLatency[slot] = 0.0;
+        }
+        UpdateScores();
         SetBusy(true);
 
         auto weak = get_weak();
