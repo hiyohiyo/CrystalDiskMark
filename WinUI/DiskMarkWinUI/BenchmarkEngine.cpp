@@ -164,9 +164,10 @@ namespace cdm
         {
             return fail(BenchError::DiskSpdNotFound);
         }
-        // Reject invalid executables before invoking the Windows process loader.
+        // GetBinaryType can classify a malformed .exe as a DOS binary.
         DWORD binaryType = 0;
-        if (!GetBinaryTypeW(m_config.diskSpdPath.c_str(), &binaryType))
+        if (!GetBinaryTypeW(m_config.diskSpdPath.c_str(), &binaryType) ||
+            (binaryType != SCS_32BIT_BINARY && binaryType != SCS_64BIT_BINARY))
         {
             return fail(BenchError::DiskSpdFailed);
         }
