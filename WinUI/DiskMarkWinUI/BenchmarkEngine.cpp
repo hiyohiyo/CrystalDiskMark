@@ -164,6 +164,12 @@ namespace cdm
         {
             return fail(BenchError::DiskSpdNotFound);
         }
+        // Reject invalid executables before invoking the Windows process loader.
+        DWORD binaryType = 0;
+        if (!GetBinaryTypeW(m_config.diskSpdPath.c_str(), &binaryType))
+        {
+            return fail(BenchError::DiskSpdFailed);
+        }
 
         std::wstring const& root = m_config.rootPath;
         ULARGE_INTEGER freeToCaller{};
