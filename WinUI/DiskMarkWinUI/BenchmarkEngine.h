@@ -11,6 +11,7 @@
 #include <thread>
 #include <atomic>
 #include <mutex>
+#include <condition_variable>
 #include <optional>
 #include <vector>
 
@@ -105,6 +106,7 @@ namespace cdm
         std::thread m_thread;
         std::atomic<bool> m_running{ false };
         std::mutex m_processMutex;
+        std::condition_variable m_stopRequested;
         HANDLE m_process = nullptr;
     };
 }

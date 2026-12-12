@@ -74,6 +74,7 @@ namespace cdm
         if (m_running.exchange(false))
         {
             std::lock_guard lock(m_processMutex);
+            m_stopRequested.notify_all();
             if (m_process)
             {
                 TerminateProcess(m_process, 0);
@@ -144,7 +145,11 @@ namespace cdm
                 return;
             }
             Status(Format(L"Interval Time %d/%d sec", i, intervalTime));
-            Sleep(1000);
+            std::unique_lock lock(m_processMutex);
+            if (m_stopRequested.wait_for(lock, std::chrono::seconds(1), [this] { return !m_running; }))
+            {
+                return;
+            }
         }
     }
 
@@ -379,6 +384,9 @@ namespace cdm
         *maxScore = 0.0;
         *minLatency = -1.0;
 
+        // CreateProcessW needs a writable copy for each invocation.
+        auto const command = Format(L"\"%s\" %s -d%d -A%d -L \"%s\"", c.diskSpdPath.c_str(), option.c_str(),
+            c.measureTime, GetCurrentProcessId(), m_testFilePath.c_str());
         for (int j = 0; j <= c.testCount; j++)
         {
             if (j == 0)
@@ -389,9 +397,6 @@ namespace cdm
             {
                 Status(Format(L"%s (%d/%d)", title.c_str(), j, c.testCount));
             }
-
-            std::wstring command = Format(L"\"%s\" %s -d%d -A%d -L \"%s\"", c.diskSpdPath.c_str(), option.c_str(),
-                c.measureTime, GetCurrentProcessId(), m_testFilePath.c_str());
 
             double latency = 0.0;
             auto code = ExecAndWait(command, latency);
@@ -425,11 +430,6 @@ namespace cdm
             {
                 m_callbacks.score(m_results);
             }
-
-        }
-        if (m_callbacks.score)
-        {
-            m_callbacks.score(m_results);
         }
     }
 }

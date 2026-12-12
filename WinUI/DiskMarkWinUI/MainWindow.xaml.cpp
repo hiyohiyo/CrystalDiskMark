@@ -110,7 +110,7 @@ namespace winrt::DiskMarkWinUI::implementation
         AppWindow().Resize({ MulDiv(980, dpi, 96), MulDiv(620, dpi, 96) });
 
         InitControls();
-        InitDrives();
+        LoadDrives();
         InitLanguageMenu();
         ApplyLanguage();
         ApplyTheme();
@@ -119,6 +119,7 @@ namespace winrt::DiskMarkWinUI::implementation
 
         Closed([this](auto&&, auto&&)
         {
+            m_closed = true;
             StopBenchmark();
             SaveSettings();
         });
@@ -156,13 +157,14 @@ namespace winrt::DiskMarkWinUI::implementation
         UnitCombo().SelectedIndex(m_settings.testUnit);
     }
 
-    void MainWindow::InitDrives()
+    winrt::fire_and_forget MainWindow::LoadDrives()
     {
-        bool initializing = m_initializing;
-        m_initializing = true;
-        DriveCombo().Items().Clear();
-        m_driveLetters.clear();
-
+        auto strong = get_strong();
+        AllButton().IsEnabled(false);
+        DriveCombo().IsEnabled(false);
+        auto dispatcher = m_dispatcher;
+        co_await winrt::resume_background();
+        std::vector<std::pair<wchar_t, std::wstring>> drives;
         DWORD mask = GetLogicalDrives();
         for (wchar_t letter = L'A'; letter <= L'Z'; letter++)
         {
@@ -181,6 +183,38 @@ namespace winrt::DiskMarkWinUI::implementation
             {
                 continue;
             }
+            drives.emplace_back(letter, std::move(label));
+        }
+
+        co_await wil::resume_foreground(dispatcher);
+        if (m_closed)
+        {
+            co_return;
+        }
+        m_drives = std::move(drives);
+        m_loadingDrives = false;
+        InitDrives();
+        DriveCombo().IsEnabled(true);
+        AllButton().IsEnabled(true);
+        for (auto const& button : m_testButtons)
+        {
+            button.IsEnabled(true);
+        }
+    }
+
+    void MainWindow::InitDrives()
+    {
+        if (m_loadingDrives)
+        {
+            return;
+        }
+        bool initializing = m_initializing;
+        m_initializing = true;
+        DriveCombo().Items().Clear();
+        m_driveLetters.clear();
+
+        for (auto const& [letter, label] : m_drives)
+        {
             m_driveLetters.push_back(letter);
             DriveCombo().Items().Append(box_value(hstring(label)));
         }
@@ -405,6 +439,7 @@ namespace winrt::DiskMarkWinUI::implementation
             button.VerticalAlignment(VerticalAlignment::Stretch);
             button.Content(box_value(hstring(SlotLabel(m_settings.benchType[slot], m_settings.benchSize[slot],
                 m_settings.benchQueues[slot], m_settings.benchThreads[slot]))));
+            button.IsEnabled(!m_loadingDrives);
             button.Click([this, slot](auto&&, auto&&) { StartBenchmark({ slot }); });
             Grid::SetRow(button, gridRow);
             grid.Children().Append(button);
@@ -428,17 +463,20 @@ namespace winrt::DiskMarkWinUI::implementation
         UpdateScores();
     }
 
-    void MainWindow::UpdateScores()
+    void MainWindow::UpdateScores(cdm::BenchResults const* previous)
     {
         int const unit = m_settings.testUnit;
         bool const demo = m_settings.BaseProfile() == cdm::PROFILE_DEMO;
-        std::wstring unitName = unit == cdm::SCORE_GBS ? L"GB/s" : unit == cdm::SCORE_IOPS ? L"IOPS" : unit == cdm::SCORE_US ? L"\u03bcs" : L"MB/s";
-
-        m_readHeader.Text(hstring(L"Read (" + unitName + L")"));
-        m_writeHeader.Text(hstring(L"Write (" + unitName + L")"));
-        if (m_mixHeader)
+        if (!previous)
         {
-            m_mixHeader.Text(hstring(L"Mix (" + unitName + L")"));
+            std::wstring unitName = unit == cdm::SCORE_GBS ? L"GB/s" : unit == cdm::SCORE_IOPS ? L"IOPS" : unit == cdm::SCORE_US ? L"\u03bcs" : L"MB/s";
+
+            m_readHeader.Text(hstring(L"Read (" + unitName + L")"));
+            m_writeHeader.Text(hstring(L"Write (" + unitName + L")"));
+            if (m_mixHeader)
+            {
+                m_mixHeader.Text(hstring(L"Mix (" + unitName + L")"));
+            }
         }
 
         auto set = [&](Meter& meter, double score, double latency, int slot, TextBlock const& header, wchar_t const* label)
@@ -454,9 +492,16 @@ namespace winrt::DiskMarkWinUI::implementation
         for (size_t r = 0; r < m_slots.size(); r++)
         {
             int const slot = m_slots[r];
-            set(m_readMeters[r], m_results.readScore[slot], m_results.readLatency[slot], slot, m_readHeader, L"Read");
-            set(m_writeMeters[r], m_results.writeScore[slot], m_results.writeLatency[slot], slot, m_writeHeader, L"Write");
-            if (r < m_mixMeters.size())
+            if (!previous || previous->readScore[slot] != m_results.readScore[slot] || previous->readLatency[slot] != m_results.readLatency[slot])
+            {
+                set(m_readMeters[r], m_results.readScore[slot], m_results.readLatency[slot], slot, m_readHeader, L"Read");
+            }
+            if (!previous || previous->writeScore[slot] != m_results.writeScore[slot] || previous->writeLatency[slot] != m_results.writeLatency[slot])
+            {
+                set(m_writeMeters[r], m_results.writeScore[slot], m_results.writeLatency[slot], slot, m_writeHeader, L"Write");
+            }
+            if (r < m_mixMeters.size() &&
+                (!previous || previous->mixScore[slot] != m_results.mixScore[slot] || previous->mixLatency[slot] != m_results.mixLatency[slot]))
             {
                 set(m_mixMeters[r], m_results.mixScore[slot], m_results.mixLatency[slot], slot, m_mixHeader, L"Mix");
             }
@@ -499,15 +544,6 @@ namespace winrt::DiskMarkWinUI::implementation
         return { static_cast<wchar_t>(L'A' + m_settings.driveLetter), L':', kSep };
     }
 
-    std::wstring MainWindow::CurrentDriveInfo() const
-    {
-        if (m_settings.driveLetter == cdm::kDriveFolder)
-        {
-            return {};
-        }
-        return DriveLabel(static_cast<wchar_t>(L'A' + m_settings.driveLetter));
-    }
-
     void MainWindow::SaveSettings()
     {
         m_settings.Save(m_ini);
@@ -523,6 +559,10 @@ namespace winrt::DiskMarkWinUI::implementation
 
     void MainWindow::StartBenchmark(std::vector<int> slots, bool all)
     {
+        if (m_loadingDrives)
+        {
+            return;
+        }
         // Stop requests cancellation. The UI stays busy until the worker finishes cleanup.
         if (m_busy)
         {
@@ -597,8 +637,9 @@ namespace winrt::DiskMarkWinUI::implementation
             {
                 if (auto self = weak.get())
                 {
+                    auto const previous = self->m_results;
                     self->m_results = results;
-                    self->UpdateScores();
+                    self->UpdateScores(&previous);
                 }
             });
         };
@@ -736,19 +777,9 @@ namespace winrt::DiskMarkWinUI::implementation
             return;
         }
 
-        std::wstring text = cdm::BuildReport(m_settings, m_results, { CommentBox().Text().c_str(), CurrentDriveInfo(), m_admin });
-        int length = WideCharToMultiByte(CP_UTF8, 0, text.c_str(), static_cast<int>(text.size()), nullptr, 0, nullptr, nullptr);
-        std::string utf8(length, '\0');
-        WideCharToMultiByte(CP_UTF8, 0, text.c_str(), static_cast<int>(text.size()), utf8.data(), length, nullptr, nullptr);
-
-        HANDLE file = CreateFileW(path, GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+        std::wstring destination(path);
         CoTaskMemFree(path);
-        if (file != INVALID_HANDLE_VALUE)
-        {
-            DWORD written = 0;
-            WriteFile(file, utf8.data(), static_cast<DWORD>(utf8.size()), &written, nullptr);
-            CloseHandle(file);
-        }
+        ExportReport(std::move(destination));
     }
 
     void MainWindow::OnSaveText(IInspectable const&, RoutedEventArgs const&)
@@ -758,7 +789,42 @@ namespace winrt::DiskMarkWinUI::implementation
 
     void MainWindow::OnCopy(IInspectable const&, RoutedEventArgs const&)
     {
-        std::wstring text = cdm::BuildReport(m_settings, m_results, { CommentBox().Text().c_str(), CurrentDriveInfo(), m_admin });
+        ExportReport({});
+    }
+
+    winrt::fire_and_forget MainWindow::ExportReport(std::wstring path)
+    {
+        auto strong = get_strong();
+        auto dispatcher = m_dispatcher;
+        auto settings = m_settings;
+        auto results = m_results;
+        cdm::ReportInfo info{ CommentBox().Text().c_str(), {}, m_admin };
+        co_await winrt::resume_background();
+        if (settings.driveLetter != cdm::kDriveFolder)
+        {
+            info.driveInfo = DriveLabel(static_cast<wchar_t>(L'A' + settings.driveLetter));
+        }
+        auto text = cdm::BuildReport(settings, results, info);
+        if (!path.empty())
+        {
+            int length = WideCharToMultiByte(CP_UTF8, 0, text.c_str(), static_cast<int>(text.size()), nullptr, 0, nullptr, nullptr);
+            std::string utf8(length, '\0');
+            WideCharToMultiByte(CP_UTF8, 0, text.c_str(), static_cast<int>(text.size()), utf8.data(), length, nullptr, nullptr);
+
+            HANDLE file = CreateFileW(path.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+            if (file != INVALID_HANDLE_VALUE)
+            {
+                DWORD written = 0;
+                WriteFile(file, utf8.data(), static_cast<DWORD>(utf8.size()), &written, nullptr);
+                CloseHandle(file);
+            }
+        }
+
+        co_await wil::resume_foreground(dispatcher);
+        if (m_closed || !path.empty())
+        {
+            co_return;
+        }
         Windows::ApplicationModel::DataTransfer::DataPackage package;
         package.SetText(hstring(text));
         Windows::ApplicationModel::DataTransfer::Clipboard::SetContent(package);

@@ -38,18 +38,19 @@ namespace winrt::DiskMarkWinUI::implementation
         };
 
         void InitControls();
+        winrt::fire_and_forget LoadDrives();
         void InitDrives();
         void InitLanguageMenu();
         void ApplyLanguage();
         void ApplyTheme();
         void SyncMenus();
         void BuildMeters();
-        void UpdateScores();
+        void UpdateScores(cdm::BenchResults const* previous = nullptr);
         void SetBusy(bool busy);
         void StartBenchmark(std::vector<int> slots, bool all = false);
         void StopBenchmark();
         void SaveSettings();
-        std::wstring CurrentDriveInfo() const;
+        winrt::fire_and_forget ExportReport(std::wstring path);
         std::wstring RootPath() const;
         winrt::fire_and_forget ShowMessage(std::wstring text);
         void PickFolder();
@@ -67,7 +68,10 @@ namespace winrt::DiskMarkWinUI::implementation
         Microsoft::UI::Dispatching::DispatcherQueue m_dispatcher{ nullptr };
         std::wstring m_ini;
         std::wstring m_langDir;
+        std::vector<std::pair<wchar_t, std::wstring>> m_drives;
         std::vector<wchar_t> m_driveLetters;
+        bool m_loadingDrives = true;
+        bool m_closed = false;
         std::vector<int> m_slots;
         std::vector<Meter> m_readMeters;
         std::vector<Meter> m_writeMeters;
