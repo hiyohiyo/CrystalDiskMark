@@ -119,10 +119,10 @@
 // Version Information
 #define PRODUCT_NAME				L"CrystalDiskMark"
 #define PRODUCT_FILENAME			L"CrystalDiskMark"
-#define PRODUCT_VERSION				L"9.0.3"
+#define PRODUCT_VERSION				L"9.0.4"
 #define PRODUCT_SHORT_NAME		    L"CDM"
 
-#define PRODUCT_RELEASE				L"2026/05/24"
+#define PRODUCT_RELEASE				L"2026/12/24"
 #define PRODUCT_COPY_YEAR			L"2007-2026"
 #define PRODUCT_LICENSE				L"MIT License"
 
