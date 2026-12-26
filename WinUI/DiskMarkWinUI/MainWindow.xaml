@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Window
+    x:Class="DiskMarkWinUI.MainWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:DiskMarkWinUI"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    mc:Ignorable="d"
+    Title="CrystalDiskMark">
+
+    <Grid x:Name="RootGrid" Background="{ThemeResource ApplicationPageBackgroundThemeBrush}">
+        <Grid.Resources>
+            <Style x:Key="MeterCardStyle" TargetType="Grid">
+                <Setter Property="Background" Value="{ThemeResource CardBackgroundFillColorDefaultBrush}" />
+                <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}" />
+            </Style>
+            <Style x:Key="MeterBarStyle" TargetType="Rectangle">
+                <Setter Property="Fill" Value="{ThemeResource AccentFillColorDefaultBrush}" />
+            </Style>
+        </Grid.Resources>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <MenuBar x:Name="MainMenu" Grid.Row="0">
+            <MenuBarItem x:Name="FileMenu" Title="File">
+                <MenuFlyoutItem x:Name="SaveTextItem" Text="Save Text" Click="OnSaveText" />
+                <MenuFlyoutItem x:Name="CopyItem" Text="Copy" Click="OnCopy" />
+                <MenuFlyoutSeparator />
+                <MenuFlyoutItem x:Name="ExitItem" Text="Exit" Click="OnExit" />
+            </MenuBarItem>
+            <MenuBarItem x:Name="SettingsMenu" Title="Settings">
+                <MenuFlyoutSubItem x:Name="TestDataMenu" Text="Test Data">
+                    <RadioMenuFlyoutItem x:Name="TestDataRandomItem" Text="Default (Random)" GroupName="TestData" Click="OnTestDataChanged" />
+                    <RadioMenuFlyoutItem x:Name="TestDataZeroItem" Text="All 0x00 (0Fill)" GroupName="TestData" Click="OnTestDataChanged" />
+                </MenuFlyoutSubItem>
+                <MenuFlyoutSubItem x:Name="BenchmarkMenu" Text="Benchmark">
+                    <RadioMenuFlyoutItem x:Name="BenchReadWriteItem" Text="Read &amp; Write" GroupName="Benchmark" Click="OnBenchmarkChanged" />
+                    <RadioMenuFlyoutItem x:Name="BenchReadItem" Text="Read" GroupName="Benchmark" Click="OnBenchmarkChanged" />
+                    <RadioMenuFlyoutItem x:Name="BenchWriteItem" Text="Write" GroupName="Benchmark" Click="OnBenchmarkChanged" />
+                </MenuFlyoutSubItem>
+                <MenuFlyoutSeparator />
+                <MenuFlyoutItem x:Name="SettingsItem" Text="Settings..." Click="OnSettings" />
+            </MenuBarItem>
+            <MenuBarItem x:Name="ProfileMenu" Title="Profile">
+                <RadioMenuFlyoutItem x:Name="ProfileDefaultItem" Text="Default" GroupName="Profile" Click="OnProfileChanged" />
+                <RadioMenuFlyoutItem x:Name="ProfilePeakItem" Text="Peak Performance" GroupName="Profile" Click="OnProfileChanged" />
+                <RadioMenuFlyoutItem x:Name="ProfileRealItem" Text="Real World Performance" GroupName="Profile" Click="OnProfileChanged" />
+                <RadioMenuFlyoutItem x:Name="ProfileDemoItem" Text="Demo" GroupName="Profile" Click="OnProfileChanged" />
+                <MenuFlyoutSeparator />
+                <ToggleMenuFlyoutItem x:Name="MixModeItem" Text="Read &amp; Write [+Mix]" Click="OnProfileChanged" />
+            </MenuBarItem>
+            <MenuBarItem x:Name="ThemeMenu" Title="Theme">
+                <RadioMenuFlyoutItem x:Name="ThemeSystemItem" Text="System" GroupName="Theme" Click="OnThemeChanged" />
+                <RadioMenuFlyoutItem x:Name="ThemeLightItem" Text="Light" GroupName="Theme" Click="OnThemeChanged" />
+                <RadioMenuFlyoutItem x:Name="ThemeDarkItem" Text="Dark" GroupName="Theme" Click="OnThemeChanged" />
+            </MenuBarItem>
+            <MenuBarItem x:Name="HelpMenu" Title="Help">
+                <MenuFlyoutItem x:Name="AboutItem" Text="About CrystalDiskMark" Click="OnAbout" />
+            </MenuBarItem>
+            <MenuBarItem x:Name="LanguageMenu" Title="Language" />
+        </MenuBar>
+
+        <Grid Grid.Row="1" Margin="12,8,12,4" ColumnSpacing="8">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="120" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <Button x:Name="AllButton" Grid.Column="0" Content="All" HorizontalAlignment="Stretch" Click="OnAll" Style="{StaticResource AccentButtonStyle}" />
+            <ComboBox x:Name="CountCombo" Grid.Column="1" MinWidth="64" SelectionChanged="OnTopComboChanged" />
+            <ComboBox x:Name="SizeCombo" Grid.Column="2" MinWidth="100" SelectionChanged="OnTopComboChanged" />
+            <ComboBox x:Name="DriveCombo" Grid.Column="3" HorizontalAlignment="Stretch" SelectionChanged="OnDriveChanged" />
+            <ComboBox x:Name="MixCombo" Grid.Column="4" MinWidth="110" SelectionChanged="OnTopComboChanged" />
+            <ComboBox x:Name="UnitCombo" Grid.Column="5" MinWidth="90" SelectionChanged="OnUnitChanged" />
+        </Grid>
+
+        <Grid x:Name="MeterGrid" Grid.Row="2" Margin="12,4,12,4" ColumnSpacing="8" RowSpacing="8" />
+
+        <TextBox x:Name="CommentBox" Grid.Row="3" Margin="12,4,12,4" PlaceholderText="Comment" />
+
+        <TextBlock x:Name="StatusText" Grid.Row="4" Margin="12,4,12,10" Style="{StaticResource CaptionTextBlockStyle}" />
+    </Grid>
+</Window>

@@ -1,0 +1,4 @@
+packages/
+DiskMarkWinUI/Generated Files/
+DiskMarkWinUI/XamlMetaDataProvider.cpp
+DiskMarkWinUI/XamlMetaDataProvider.idl
